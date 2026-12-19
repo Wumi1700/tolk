@@ -1,0 +1,4082 @@
+/* ============================================================
+   水蓝雾蓝 · 微信壳 v3  (wuumi-wechat)
+   结构参照微信：消息 / 通讯录 / 朋友圈 / 我 + 聊天页
+   ============================================================ */
+
+/* ---------------- 字体 ---------------- */
+@font-face {
+    font-family: 'Agrave';
+    src: url('fonts/Agrave-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Agrave';
+    src: url('fonts/Agrave-SemiBold.ttf') format('truetype');
+    font-weight: 600;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Agrave';
+    src: url('fonts/Agrave-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'LeMi';
+    src: url('fonts/LeMi.ttf') format('truetype');
+    font-weight: 400;
+    font-display: swap;
+}
+
+/* ---------------- 变量 ---------------- */
+:root {
+    --w-sky: #8EBDF5;
+    --w-sky-deep: #4A74B5;
+    --w-sky-ink: #306ABE;
+    --w-mist: #B0D2FA;
+    --w-mist-2: #E6F2FF;
+    --w-page: #F5FAFF;
+    --w-card: #FFFFFF;
+    --w-line: #D6EAFF;
+    --w-ink: #344660;
+    --w-ink-2: #6B85A3;
+    --w-ink-3: #99C4F5;
+    --w-bubble-me: #E6F2FF;
+    --w-bubble-other: #FFFFFF;
+    --w-tab-h: 58px;
+    --w-nav-h: 44px;
+    --w-radius: 10px;
+
+    /* 覆盖 ST */
+    --mainFontFamily: 'Agrave', 'LeMi', "PingFang SC", sans-serif !important;
+    --SmartThemeBodyColor: #344660 !important;
+    --SmartThemeEmColor: #5F8EDB !important;
+    --SmartThemeQuoteColor: #306ABE !important;
+    --SmartThemeUnderlineColor: var(--w-sky) !important;
+    --SmartThemeBlurTintColor: rgba(255, 255, 255, 0.96) !important;
+    --SmartThemeUserMesBlurTintColor: rgba(230, 242, 255, 0.95) !important;
+    --SmartThemeBotMesBlurTintColor: rgba(255, 255, 255, 0.97) !important;
+    --SmartThemeShadowColor: rgba(74, 116, 181, 0.12) !important;
+    --SmartThemeBorderColor: rgba(176, 210, 250, 0.7) !important;
+    --blurStrength: 10 !important;
+    --topBarIconSize: 18px !important;
+    --bottomFormIconSize: 21px !important;
+}
+
+html,
+body {
+    height: 100%;
+    min-height: 100%;
+    background: var(--w-page) !important;
+    color: var(--w-ink) !important;
+    font-family: 'Agrave', 'LeMi', "PingFang SC", sans-serif !important;
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: 0.01em;
+}
+
+/* 防止祖先 transform 让 position:fixed 相对塌陷的 body 定位 */
+body {
+    transform: none !important;
+    perspective: none !important;
+}
+
+#bg1,
+#bg_custom {
+    background: var(--w-page) !important;
+    background-image: none !important;
+    filter: none !important;
+}
+
+#bg1::after {
+    display: none !important;
+}
+
+/* ============================================================
+   视图切换
+   ============================================================ */
+/* 只在明确进入四个 App 页时才隐藏原生界面。
+   这样即使 JS 出错，页面也能退化成原生酒馆，不会白屏。 */
+body[data-wuu-view="messages"] #sheld,
+body[data-wuu-view="contacts"] #sheld,
+body[data-wuu-view="moments"] #sheld,
+body[data-wuu-view="me"] #sheld,
+body[data-wuu-view="sub"] #sheld,
+body[data-wuu-view="messages"] #top-settings-holder,
+body[data-wuu-view="contacts"] #top-settings-holder,
+body[data-wuu-view="moments"] #top-settings-holder,
+body[data-wuu-view="me"] #top-settings-holder,
+body[data-wuu-view="sub"] #top-settings-holder,
+body[data-wuu-view="chat"] #wuu-app,
+body[data-wuu-view="native"] #wuu-app {
+    display: none !important;
+}
+
+/* 聊天页：整条原生顶栏 + 底部 tab 都收起来，只留我们自己的返回栏 */
+body[data-wuu-view="chat"] #top-bar,
+body[data-wuu-view="chat"] #wuu-tabbar,
+body[data-wuu-view="native"] #wuu-tabbar {
+    display: none !important;
+}
+
+/* ============================================================
+   App 容器
+   ============================================================ */
+#wuu-app {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 9990;
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    background: var(--w-page);
+    padding-bottom: calc(var(--w-tab-h) + env(safe-area-inset-bottom));
+    overflow: hidden;
+}
+
+.wuu-view {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+body[data-wuu-view="messages"] .wuu-view-messages,
+body[data-wuu-view="contacts"] .wuu-view-contacts,
+body[data-wuu-view="moments"] .wuu-view-moments,
+body[data-wuu-view="me"] .wuu-view-me {
+    display: block;
+}
+
+/* ---------------- 导航栏 ---------------- */
+.wuu-nav {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: calc(var(--w-nav-h) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 14px 0 14px;
+    background: rgba(245, 248, 250, 0.94);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+.wuu-nav h1 {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--w-ink);
+    margin: 0;
+    letter-spacing: 0.02em;
+}
+
+.wuu-nav-btn {
+    border: none;
+    background: transparent;
+    color: var(--w-ink);
+    font-size: 21px;
+    line-height: 1;
+    padding: 4px 6px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------------- 列表 ---------------- */
+.wuu-list {
+    background: var(--w-card);
+}
+
+.wuu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    min-height: 62px;
+    border-bottom: 0.5px solid var(--w-line);
+    cursor: pointer;
+    transition: background 0.12s ease;
+    -webkit-tap-highlight-color: transparent;
+    position: relative;
+}
+
+.wuu-item:active {
+    background: #F0F5F8;
+}
+
+.wuu-item:last-child {
+    border-bottom: none;
+}
+
+.wuu-avatar {
+    width: 45px;
+    height: 45px;
+    border-radius: 7px;
+    object-fit: cover;
+    background: var(--w-mist-2);
+    flex-shrink: 0;
+}
+
+.wuu-item-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.wuu-item-title {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--w-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wuu-item-sub {
+    font-size: 13px;
+    color: var(--w-ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wuu-item-time {
+    font-size: 11.5px;
+    color: var(--w-ink-3);
+    align-self: flex-start;
+    padding-top: 3px;
+    flex-shrink: 0;
+}
+
+.wuu-section-title {
+    padding: 14px 16px 6px 16px;
+    font-size: 12.5px;
+    color: var(--w-ink-2);
+    background: var(--w-page);
+}
+
+.wuu-empty {
+    padding: 56px 24px;
+    text-align: center;
+    color: var(--w-ink-2);
+    font-size: 13.5px;
+    line-height: 2;
+}
+
+.wuu-empty b {
+    color: var(--w-sky-ink);
+    font-weight: 600;
+}
+
+/* 删除按钮（长按出现的抽屉） */
+.wuu-item-del {
+    border: none;
+    background: #F2D7DB;
+    color: #B4596A;
+    font-size: 12.5px;
+    padding: 7px 11px;
+    border-radius: 8px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+/* ============================================================
+   底部 Tab
+   ============================================================ */
+#wuu-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9995;
+    display: flex;
+    height: calc(var(--w-tab-h) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: rgba(250, 252, 253, 0.97);
+    backdrop-filter: blur(20px) saturate(170%);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    border-top: 0.5px solid var(--w-line);
+}
+
+.wuu-tabbtn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    opacity: 0.42;
+    transition: opacity 0.15s ease;
+}
+
+.wuu-tabbtn .wuu-ico {
+    display: block;
+    width: 32px;
+    height: 32px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+
+.wuu-tabbtn[data-page="messages"] .wuu-ico {
+    background-image: url('icons/tab-msg.png');
+}
+
+.wuu-tabbtn[data-page="contacts"] .wuu-ico {
+    background-image: url('icons/tab-contacts.png');
+}
+
+.wuu-tabbtn[data-page="moments"] .wuu-ico {
+    background-image: url('icons/tab-moments.png');
+}
+
+.wuu-tabbtn[data-page="me"] .wuu-ico {
+    background-image: url('icons/tab-me.png');
+}
+
+body[data-wuu-view="messages"] .wuu-tabbtn[data-page="messages"],
+body[data-wuu-view="contacts"] .wuu-tabbtn[data-page="contacts"],
+body[data-wuu-view="moments"] .wuu-tabbtn[data-page="moments"],
+body[data-wuu-view="me"] .wuu-tabbtn[data-page="me"] {
+    opacity: 1;
+}
+
+/* ============================================================
+   朋友圈
+   ============================================================ */
+#wuu-moments-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 90px;
+}
+
+.wuu-mo-cover {
+    position: relative;
+    height: 210px;
+    background: linear-gradient(160deg, #CFE4F7 0%, #A9CDEF 60%, #8EBDF5 100%);
+    background-size: cover;
+    background-position: center;
+    margin-bottom: 44px;
+}
+
+.wuu-mo-cover::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -34px;
+    height: 40px;
+    background: #FFFFFF;
+    border-radius: 22px 22px 0 0;
+}
+
+.wuu-mo-me {
+    position: absolute;
+    right: 16px;
+    bottom: 8px;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    z-index: 2;
+}
+
+.wuu-mo-me-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: #FFFFFF;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+    padding-bottom: 6px;
+}
+
+.wuu-mo-me-avatar {
+    width: 62px;
+    height: 62px;
+    border-radius: 10px;
+    border: 2.5px solid #FFFFFF;
+    object-fit: cover;
+    background: #DCE9F4;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.wuu-mo-list {
+    background: #FFFFFF;
+    min-height: 40vh;
+}
+
+.wuu-mo-item {
+    display: flex;
+    gap: 10px;
+    padding: 14px 14px 6px 14px;
+}
+
+.wuu-mo-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 7px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: #E6F2FF;
+}
+
+.wuu-mo-avatar-ph {
+    width: 42px;
+    height: 42px;
+    border-radius: 7px;
+    background: #E6F2FF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.wuu-mo-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.wuu-mo-name {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #576B95;
+    margin-bottom: 5px;
+}
+
+.wuu-mo-text {
+    font-size: 14.5px;
+    line-height: 1.62;
+    color: #1A1A1A;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin-bottom: 8px;
+}
+
+.wuu-mo-imgs {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 8px;
+    max-width: 100%;
+}
+
+.wuu-mo-imgs.i1 { grid-template-columns: 1fr; max-width: 180px; }
+.wuu-mo-imgs.i2 { grid-template-columns: 1fr 1fr; max-width: 250px; }
+.wuu-mo-imgs.i3 { grid-template-columns: repeat(3, 1fr); max-width: 290px; }
+
+.wuu-mo-imgs img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 4px;
+    background: #EEF3F8;
+    display: block;
+}
+
+.wuu-mo-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+}
+
+.wuu-mo-time {
+    font-size: 11.5px;
+    color: #A6A6A6;
+}
+
+.wuu-mo-acts {
+    display: flex;
+    gap: 2px;
+}
+
+.wuu-mo-btn {
+    border: none;
+    background: #F2F4F6;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 12px;
+    color: #576B95;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wuu-mo-btn:active {
+    background: #E4E8EC;
+}
+
+.wuu-mo-btn.on {
+    color: #D9534F;
+}
+
+/* 点赞 + 评论区 */
+.wuu-mo-social {
+    background: #F7F8FA;
+    border-radius: 4px;
+    padding: 7px 9px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.wuu-mo-likes {
+    color: #576B95;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 12px;
+    align-items: center;
+}
+
+.wuu-mo-likes .heart {
+    color: #D9534F;
+    margin-right: 2px;
+}
+
+.wuu-mo-comment {
+    color: #1A1A1A;
+    word-break: break-word;
+    margin-top: 3px;
+}
+
+.wuu-mo-comment b {
+    color: #576B95;
+    font-weight: 500;
+}
+
+.wuu-mo-divider {
+    height: 0.5px;
+    background: #E7EAEE;
+    margin: 5px 0;
+}
+
+/* 置顶分区标题 */
+.wuu-mo-pin-head {
+    padding: 12px 14px 6px 14px;
+    font-size: 12px;
+    color: #7C8B9A;
+    letter-spacing: 0.04em;
+    background: #F7F9FB;
+    border-top: 0.5px solid #EDF1F5;
+}
+
+.wuu-mo-cover-char {
+    background-size: cover;
+    background-position: center top;
+}
+
+.wuu-mo-item.wuu-mo-pinned {
+    background: #FCFEFF;
+}
+
+.wuu-mo-item + .wuu-mo-item {
+    border-top: 0.5px solid #F0F2F5;
+}
+
+.wuu-mo-empty {
+    padding: 60px 24px;
+    text-align: center;
+    color: #9AA7B4;
+    font-size: 13px;
+    line-height: 2;
+    background: #FFFFFF;
+}
+
+/* 相机按钮 */
+#wuu-mo-add {
+    position: fixed;
+    right: 16px;
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    width: 50px;
+    height: 50px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1.4px solid #E3E9EF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+    color: #576B95;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(74, 116, 181, 0.16);
+    z-index: 9993;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#wuu-mo-add:active {
+    transform: scale(0.94);
+}
+
+/* 发动态弹层 */
+#wuu-mo-post {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10040;
+    align-items: flex-end;
+    background: rgba(30, 40, 50, 0.32);
+}
+
+#wuu-mo-post.wuu-on {
+    display: flex;
+}
+
+.wuu-mo-card {
+    width: 100%;
+    background: #FFFFFF;
+    border-radius: 16px 16px 0 0;
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom)) 16px;
+}
+
+.wuu-mo-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 15px;
+    font-weight: 600;
+    color: #1A1A1A;
+    margin-bottom: 10px;
+}
+
+.wuu-mo-pub {
+    border: none;
+    border-radius: 6px;
+    background: #07C160;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 13.5px;
+    padding: 7px 16px;
+    cursor: pointer;
+}
+
+.wuu-mo-pub:disabled {
+    background: #C8D0D8;
+}
+
+#wuu-mo-text {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 92px;
+    border: none;
+    outline: none;
+    resize: none;
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #1A1A1A;
+}
+
+/* 顶栏「对方正在输入」 */
+#wuu-chat-title.wuu-typing-title {
+    color: #7FA0BF !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.02em;
+    animation: wuuTitlePulse 1.8s ease-in-out infinite;
+}
+
+@keyframes wuuTitlePulse {
+    0%, 100% { opacity: 0.7; }
+    50% { opacity: 1; }
+}
+
+/* 毛玻璃：只作用于聊天气泡（背景保持原样） */
+body.wuu-glass[data-wuu-view="chat"] .mes_block {
+    background:
+        /* 对角高光：玻璃反射 */
+        linear-gradient(145deg,
+            rgba(255, 255, 255, 0.30) 0%,
+            rgba(255, 255, 255, 0.06) 38%,
+            rgba(255, 255, 255, 0.02) 76%,
+            rgba(255, 255, 255, 0.14) 100%),
+        /* 主体：半透明白 */
+        rgba(255, 255, 255, var(--w-bubble-alpha, 0.62)) !important;
+    backdrop-filter: blur(12px) saturate(165%) brightness(1.03);
+    -webkit-backdrop-filter: blur(12px) saturate(165%) brightness(1.03);
+    border: none !important;
+    box-shadow:
+        /* 顶边 1px 白线 —— 玻璃切面 */
+        inset 0 1px 0 rgba(255, 255, 255, 0.62),
+        /* 一圈细边 */
+        inset 0 0 0 1px rgba(255, 255, 255, 0.26),
+        /* 外投影 */
+        0 5px 18px rgba(74, 116, 181, 0.16) !important;
+}
+
+body.wuu-glass[data-wuu-view="chat"] .mes[is_user="true"] .mes_block {
+    background:
+        linear-gradient(145deg,
+            rgba(255, 255, 255, 0.28) 0%,
+            rgba(255, 255, 255, 0.05) 40%,
+            rgba(255, 255, 255, 0.02) 78%,
+            rgba(255, 255, 255, 0.12) 100%),
+        rgba(212, 233, 252, var(--w-bubble-alpha, 0.62)) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.58),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.24),
+        0 5px 18px rgba(74, 116, 181, 0.18) !important;
+}
+
+/* 顶栏磨砂（同样加切面高光） */
+body.wuu-glass[data-wuu-view="chat"] #wuu-chat-header {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.18)),
+        rgba(247, 251, 255, 0.62) !important;
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* 预设内容查看 */
+.wuu-pre-list {
+    background: var(--w-card);
+    border-top: 0.5px solid var(--w-line);
+}
+
+.wuu-pre-item {
+    padding: 11px 15px;
+    border-bottom: 0.5px solid var(--w-line);
+    cursor: pointer;
+}
+
+.wuu-pre-item:active {
+    background: var(--w-mist-2);
+}
+
+.wuu-pre-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.wuu-pre-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--w-ink);
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wuu-pre-tag {
+    font-size: 10px;
+    color: var(--blue-deep);
+    background: var(--mist);
+    border-radius: 5px;
+    padding: 1px 6px;
+}
+
+.wuu-pre-len {
+    font-size: 10.5px;
+    color: var(--w-ink-3);
+}
+
+.wuu-pre-preview {
+    font-size: 12px;
+    color: var(--w-ink-2);
+    line-height: 1.5;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 图片大图预览 */
+#wuu-img-view {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10080;
+    background: rgba(12, 18, 26, 0.92);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+#wuu-img-view img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+}
+
+/* 聊天时间分割线 */
+.wuu-time-divider {
+    display: flex;
+    justify-content: center;
+    margin: 14px 0 10px 0;
+}
+
+.wuu-time-divider span {
+    font-size: 11px;
+    color: #9AAABB;
+    background: rgba(255, 255, 255, 0.72);
+    padding: 3px 10px;
+    border-radius: 10px;
+}
+
+/* 对方正在输入 */
+#wuu-typing {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 16px 2px 16px;
+    font-size: 11.5px;
+    color: #8B9AAB;
+}
+
+#wuu-typing.wuu-on {
+    display: flex;
+}
+
+#wuu-typing .dot {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #9AB4CC;
+    animation: wuuTyping 1.2s infinite;
+}
+
+#wuu-typing .dot:nth-child(2) { animation-delay: 0.2s; }
+#wuu-typing .dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes wuuTyping {
+    0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+    30% { opacity: 1; transform: translateY(-2px); }
+}
+
+/* 未读红点 */
+.wuu-unread {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #F25C5C;
+    color: #fff;
+    font-size: 10.5px;
+    line-height: 17px;
+    text-align: center;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    z-index: 2;
+}
+
+.wuu-avatar-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+/* API 供应商：模型列表 */
+.wuu-section-title {
+    padding: 14px 16px 6px 16px;
+    font-size: 12px;
+    color: var(--w-ink-2);
+    letter-spacing: 0.03em;
+    background: transparent;
+}
+
+.wuu-mlist {
+    background: var(--w-card);
+    border-top: 0.5px solid var(--w-line);
+}
+
+.wuu-mitem {
+    padding: 10px 14px;
+    border-bottom: 0.5px solid var(--w-line);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.wuu-mitem.wuu-selected {
+    background: #F7FBFF;
+}
+
+.wuu-mitem-id {
+    font-size: 11px;
+    color: var(--w-ink-3);
+    word-break: break-all;
+}
+
+.wuu-mitem-name {
+    font-size: 14px;
+    color: var(--w-ink);
+    font-weight: 500;
+}
+
+.wuu-mitem-acts {
+    display: flex;
+    gap: 6px;
+    margin-top: 3px;
+}
+
+/* @ 提及浮层 */
+#wuu-at-pop {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 78px;
+    max-height: 220px;
+    overflow-y: auto;
+    background: #FFFFFF;
+    border: 1.4px solid var(--w-line);
+    border-radius: 12px;
+    box-shadow: 0 -6px 24px rgba(74, 116, 181, 0.2);
+    z-index: 10015;
+    display: none;
+    padding: 5px;
+}
+
+#wuu-at-pop.wuu-on {
+    display: block;
+}
+
+.wuu-at-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.wuu-at-row:active {
+    background: var(--w-mist-2);
+}
+
+.wuu-at-row img {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    object-fit: cover;
+}
+
+.wuu-at-name {
+    font-size: 14px;
+    color: var(--w-ink);
+}
+
+/* 聊天地图（消息目录） */
+.wuu-map-hint {
+    padding: 10px 16px;
+    font-size: 11.5px;
+    color: var(--w-ink-2);
+    background: #F7FBFF;
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+.wuu-map-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    background: #FFFFFF;
+    padding-bottom: 20px;
+}
+
+.wuu-map-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 9px 14px;
+    border-bottom: 0.5px solid #F3F5F8;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wuu-map-row:active {
+    background: var(--w-mist-2);
+}
+
+.wuu-map-idx {
+    width: 24px;
+    flex-shrink: 0;
+    font-size: 10.5px;
+    color: #B4C0CC;
+    text-align: right;
+    padding-top: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.wuu-map-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.wuu-map-name {
+    flex-shrink: 0;
+    font-size: 12.5px;
+    color: #576B95;
+    font-weight: 500;
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wuu-map-row.me .wuu-map-name {
+    color: #7FA87F;
+}
+
+.wuu-map-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    color: var(--w-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 跳转后高亮 */
+.mes.wuu-mes-flash .mes_block {
+    animation: wuuFlash 1.6s ease;
+}
+
+@keyframes wuuFlash {
+    0%, 100% { background: inherit; }
+    30% { background: rgba(142, 189, 245, 0.4); }
+}
+
+/* 聊天快速跳转（滚动时出现） */
+#wuu-jump {
+    position: fixed;
+    right: 7px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 9992;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+}
+
+#wuu-jump.wuu-on {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.wuu-jump-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid var(--w-line);
+    color: var(--w-sky-deep);
+    font-size: 13px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(74, 116, 181, 0.16);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wuu-jump-btn:active {
+    background: var(--w-mist-2);
+}
+
+.wuu-jump-btn.wuu-jump-dim {
+    opacity: 0.4;
+}
+
+/* 生图弹层 */
+#wuu-sd-sheet {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10040;
+    display: flex;
+    align-items: flex-end;
+    background: rgba(30, 40, 50, 0.32);
+}
+
+.wuu-sd-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--w-ink);
+    margin-bottom: 10px;
+}
+
+#wuu-sd-prompt {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 76px;
+    border: 1.4px solid var(--w-line);
+    border-radius: 10px;
+    background: #F7FBFF;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--w-ink);
+    outline: none;
+    resize: none;
+}
+
+.wuu-sd-cfg {
+    margin-top: 10px;
+    padding: 10px;
+    background: #F7FBFF;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wuu-sd-cfg-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--w-ink-2);
+}
+
+.wuu-sd-cfg-row label {
+    width: 62px;
+    flex-shrink: 0;
+}
+
+.wuu-sd-cfg-row select,
+.wuu-sd-cfg-row input {
+    flex: 1;
+    min-width: 0;
+    border: 1.2px solid var(--w-line);
+    border-radius: 7px;
+    background: #FFFFFF;
+    padding: 7px 9px;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--w-ink);
+    outline: none;
+}
+
+.wuu-sd-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+/* 照片预览 */
+.wuu-mo-preview {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.wuu-mo-preview img {
+    width: 68px;
+    height: 68px;
+    object-fit: cover;
+    border-radius: 5px;
+}
+
+.wuu-mo-tools {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 0.5px solid #F0F2F5;
+}
+
+.wuu-mo-tool {
+    border: none;
+    background: transparent;
+    color: #576B95;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* 个人朋友圈（角色）顶部信息 */
+.wuu-mo-personal-head {
+    padding: 16px;
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 0.5px solid #F0F2F5;
+    margin-bottom: 8px;
+}
+
+.wuu-mo-personal-head img {
+    width: 52px;
+    height: 52px;
+    border-radius: 8px;
+    object-fit: cover;
+}
+
+.wuu-mo-personal-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1A1A1A;
+}
+
+.wuu-mo-personal-sub {
+    font-size: 12px;
+    color: #9AA7B4;
+    margin-top: 3px;
+}
+.wuu-moments {
+    background: var(--w-card);
+    min-height: 100%;
+    padding-bottom: 80px;
+}
+
+.wuu-moment {
+    display: flex;
+    gap: 11px;
+    padding: 16px 14px;
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+.wuu-moment-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.wuu-moment-name {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #5A7A94;
+    margin-bottom: 5px;
+}
+
+.wuu-moment-text {
+    font-size: 14.5px;
+    line-height: 1.72;
+    color: var(--w-ink);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.wuu-moment-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--w-ink-2);
+}
+
+.wuu-moment-actions {
+    display: flex;
+    gap: 4px;
+}
+
+.wuu-moment-btn {
+    border: none;
+    background: #F1F5F8;
+    color: var(--w-ink-2);
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.wuu-moment-likes {
+    margin-top: 9px;
+    padding: 8px 10px;
+    background: #F5F8FA;
+    border-radius: 6px;
+    font-size: 12.5px;
+    color: #5A7A94;
+    line-height: 1.7;
+}
+
+.wuu-fab {
+    position: fixed;
+    right: 16px;
+    bottom: calc(var(--w-tab-h) + 18px + env(safe-area-inset-bottom));
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: none;
+    background: var(--w-sky);
+    color: #FFFFFF;
+    font-size: 22px;
+    line-height: 1;
+    box-shadow: 0 6px 18px rgba(127, 182, 204, 0.42);
+    cursor: pointer;
+    z-index: 3105;
+}
+
+/* ============================================================
+   我（设置页）
+   ============================================================ */
+.wuu-me-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 24px 18px 22px 18px;
+    background: linear-gradient(160deg, #EAF3F8 0%, #F5F8FA 75%);
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+.wuu-me-avatar {
+    width: 62px;
+    height: 62px;
+    border-radius: 10px;
+    object-fit: cover;
+    background: var(--w-mist-2);
+}
+
+.wuu-me-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.wuu-me-name {
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--w-ink);
+    margin-bottom: 4px;
+}
+
+.wuu-me-sign {
+    font-size: 12.5px;
+    color: var(--w-ink-2);
+}
+
+.wuu-group {
+    margin-top: 10px;
+    background: var(--w-card);
+    border-top: 0.5px solid var(--w-line);
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+.wuu-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 0.5px solid var(--w-line);
+    cursor: pointer;
+    font-size: 15px;
+    color: var(--w-ink);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wuu-cell:last-child {
+    border-bottom: none;
+}
+
+.wuu-cell:active {
+    background: #F0F5F8;
+}
+
+.wuu-cell-ico {
+    width: 24px;
+    text-align: center;
+    font-size: 17px;
+    opacity: 0.85;
+}
+
+.wuu-cell-arrow {
+    margin-left: auto;
+    color: var(--w-ink-3);
+    font-size: 15px;
+}
+
+.wuu-ver {
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--w-ink-3);
+    padding: 18px 0 26px 0;
+}
+
+/* ============================================================
+   聊天页（改造 ST 原生聊天区）
+   ============================================================ */
+#wuu-chat-header {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 9996;
+    align-items: center;
+    gap: 8px;
+    height: calc(var(--w-nav-h) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 10px 0 10px;
+    background: rgba(245, 248, 250, 0.96);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+body[data-wuu-view="chat"] #wuu-chat-header {
+    display: flex;
+}
+
+.wuu-chat-title {
+    flex: 1;
+    text-align: center;
+    font-size: 16.5px;
+    font-weight: 600;
+    color: var(--w-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body[data-wuu-view="chat"] #sheld {
+    padding-top: calc(var(--w-nav-h) + env(safe-area-inset-top)) !important;
+    background: #EDF2F6 !important;
+}
+
+body[data-wuu-view="chat"] #chat {
+    background: #EDF2F6 !important;
+    padding: 10px 10px calc(78px + env(safe-area-inset-bottom)) 10px !important;
+}
+
+/* 消息气泡：微信结构 */
+body[data-wuu-view="chat"] .mes {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 6px 4px !important;
+    margin-bottom: 6px !important;
+    border-radius: 0 !important;
+    display: flex;
+    gap: 9px;
+    align-items: flex-start;
+}
+
+body[data-wuu-view="chat"] .mes[is_user="true"] {
+    flex-direction: row-reverse;
+}
+
+/* 微信式头像尺寸：直接改 ST 的变量，比覆盖 .avatar 更彻底 */
+body[data-wuu-view="chat"] {
+    --avatar-base-width: 30px;
+    --avatar-base-height: 30px;
+    --avatar-base-border-radius-round: 5px;
+}
+
+body[data-wuu-view="chat"] .mes .avatar {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 5px !important;
+    flex: none !important;
+    object-fit: cover;
+}
+
+body[data-wuu-view="chat"] .mesAvatarWrapper {
+    width: 30px !important;
+    min-width: 30px !important;
+    padding: 0 !important;
+    margin-right: 6px !important;
+    align-items: flex-start !important;
+}
+
+body[data-wuu-view="chat"] .mes[is_user="true"] .mesAvatarWrapper {
+    margin-right: 0 !important;
+    margin-left: 6px !important;
+}
+
+/* 隐藏头像模式 */
+body.wuu-hide-avatar[data-wuu-view="chat"] .mes .avatar,
+body.wuu-hide-avatar[data-wuu-view="chat"] .mesAvatarWrapper {
+    display: none !important;
+}
+
+body.wuu-hide-avatar[data-wuu-view="chat"] .mes_block {
+    max-width: 82%;
+}
+
+/* ST 的头像放大层：缩小 + 可点击关闭 */
+.zoomed_avatar {
+    max-width: 58vw !important;
+    max-height: 58vh !important;
+    cursor: pointer;
+}
+
+.zoomed_avatar img {
+    max-width: 58vw !important;
+    max-height: 58vh !important;
+    border-radius: 10px;
+}
+
+#wuu-zoom-mask {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 999999;
+    background: rgba(20, 28, 38, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#wuu-zoom-mask img {
+    max-width: 78vw;
+    max-height: 74vh;
+    border-radius: 12px;
+    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.4);
+}
+
+body[data-wuu-view="chat"] .mes_block {
+    max-width: 72%;
+    padding: 9px 12px !important;
+    border-radius: 10px !important;
+    background: var(--w-bubble-other);
+    box-shadow: 0 1px 2px rgba(63, 78, 92, 0.06);
+    word-break: break-word;
+}
+
+body[data-wuu-view="chat"] .mes[is_user="true"] .mes_block {
+    background: var(--w-bubble-me);
+}
+
+body[data-wuu-view="chat"] .mes_name {
+    display: none !important;
+}
+
+body[data-wuu-view="chat"] .mes_text {
+    font-size: 15px !important;
+    line-height: 1.65 !important;
+}
+
+body[data-wuu-view="chat"] .mes_text p {
+    margin: 0 0 6px 0;
+}
+
+body[data-wuu-view="chat"] .mes_text p:last-child {
+    margin-bottom: 0;
+}
+
+/* 输入区：微信底栏 */
+body[data-wuu-view="chat"] #form_sheld {
+    background: rgba(246, 249, 251, 0.98) !important;
+    border-top: 0.5px solid var(--w-line);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom)) 10px !important;
+}
+
+body[data-wuu-view="chat"] #send_form {
+    background: #FFFFFF !important;
+    border: 1px solid var(--w-line) !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    padding: 5px 9px !important;
+}
+
+body[data-wuu-view="chat"] #send_textarea {
+    background: transparent !important;
+    border: none !important;
+    font-size: 15px !important;
+    padding: 5px 3px !important;
+}
+
+/* ============================================================
+   native 模式（借用 ST 原生界面时）
+   ============================================================ */
+#wuu-native-back {
+    display: none;
+    position: fixed;
+    top: calc(6px + env(safe-area-inset-top));
+    left: 8px;
+    z-index: 6000;
+    padding: 7px 13px;
+    border: none;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.95);
+    color: var(--w-sky-ink);
+    font-size: 13.5px;
+    box-shadow: 0 4px 14px rgba(63, 78, 92, 0.16);
+    cursor: pointer;
+}
+
+body[data-wuu-view="native"] #wuu-native-back {
+    display: block;
+}
+
+/* ============================================================
+   弹层（发朋友圈 / 确认删除）
+   ============================================================ */
+#wuu-sheet {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 5000;
+    background: rgba(40, 52, 62, 0.4);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    align-items: flex-end;
+}
+
+#wuu-sheet.wuu-on {
+    display: flex;
+}
+
+.wuu-sheet-card {
+    width: 100%;
+    background: #FFFFFF;
+    border-radius: 16px 16px 0 0;
+    padding: 18px 16px calc(18px + env(safe-area-inset-bottom)) 16px;
+    animation: wuuUp 0.24s ease;
+}
+
+@keyframes wuuUp {
+    from { transform: translateY(30px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.wuu-sheet-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--w-ink);
+    margin-bottom: 12px;
+    text-align: center;
+}
+
+#wuu-sheet-text {
+    width: 100%;
+    min-height: 110px;
+    border: 1px solid var(--w-line);
+    border-radius: 10px;
+    padding: 11px 12px;
+    font-family: inherit;
+    font-size: 15px;
+    color: var(--w-ink);
+    background: #F8FAFB;
+    resize: none;
+    box-sizing: border-box;
+}
+
+.wuu-sheet-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.wuu-sheet-btn {
+    flex: 1;
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 15px;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.wuu-sheet-btn.primary {
+    background: var(--w-sky);
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.wuu-sheet-btn.ghost {
+    background: #F1F5F8;
+    color: var(--w-ink-2);
+}
+
+/* 隐藏原生三横线与魔术棒（+ 面板取代它们） */
+#options_button,
+#extensionsMenuButton {
+    display: none !important;
+}
+
+/* 输入区的 + 按钮 */
+#wuu-plus-btn {
+    width: var(--bottomFormBlockSize);
+    height: var(--bottomFormBlockSize);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 21px;
+    color: var(--w-sky-deep);
+    cursor: pointer;
+    opacity: 0.85;
+    flex-shrink: 0;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#wuu-plus-btn:active {
+    transform: scale(0.9);
+}
+
+/* ============================================================
+   消息操作条
+   ============================================================ */
+.wuu-mes-actions {
+    display: flex;
+    gap: 4px;
+    margin-top: 7px;
+    flex-wrap: wrap;
+}
+
+body[data-wuu-view="chat"] .mes[is_user="true"] .wuu-mes-actions {
+    justify-content: flex-end;
+}
+
+.wuu-ma-btn {
+    min-width: 26px;
+    height: 24px;
+    padding: 0 7px;
+    border: 1px solid var(--w-line);
+    background: rgba(255, 255, 255, 0.8);
+    border-radius: 8px;
+    color: var(--w-ink-2);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.12s ease;
+}
+
+.wuu-ma-btn:active {
+    background: var(--w-mist-2);
+}
+
+.wuu-ma-more {
+    position: absolute;
+    z-index: 10020;
+    min-width: 132px;
+    background: #FFFFFF;
+    border: 1.4px solid var(--w-line);
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(74, 116, 181, 0.22);
+    padding: 5px;
+}
+
+.wuu-ma-more button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    padding: 10px 11px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13.5px;
+    color: var(--w-ink);
+    cursor: pointer;
+}
+
+.wuu-ma-more button:active {
+    background: var(--w-mist-2);
+}
+
+.wuu-ma-more button.danger {
+    color: #C0566A;
+}
+
+/* 表情面板：贴在输入框下方，不遮挡聊天 */
+#wuu-emoji {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10008;
+    background: #F7FBFF;
+    border-top: 1.4px solid var(--w-line);
+    transform: translateY(101%);
+    transition: transform 0.22s ease;
+    padding: 8px 12px calc(12px + env(safe-area-inset-bottom)) 12px;
+    height: 272px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+
+#wuu-emoji.wuu-on {
+    transform: translateY(0);
+}
+
+/* 面板打开时把输入区顶上去 */
+body.wuu-emoji-open #form_sheld {
+    margin-bottom: 272px !important;
+    transition: margin-bottom 0.22s ease;
+}
+
+body.wuu-emoji-open #chat {
+    padding-bottom: calc(96px + 272px + env(safe-area-inset-bottom)) !important;
+}
+
+.wuu-emoji-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--w-ink-2);
+    padding-bottom: 6px;
+}
+
+.wuu-emoji-close {
+    border: none;
+    background: transparent;
+    font-size: 17px;
+    color: var(--w-ink-2);
+    cursor: pointer;
+    padding: 2px 8px;
+}
+
+.wuu-emoji-add {
+    border: 1px dashed var(--w-mist);
+    background: transparent;
+    color: var(--w-sky-ink);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.wuu-emoji-grid {
+    flex: 1;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+    align-content: start;
+}
+
+.wuu-emoji-item {
+    border: none;
+    background: transparent;
+    font-size: 24px;
+    line-height: 1;
+    padding: 6px 0;
+    cursor: pointer;
+    border-radius: 8px;
+    position: relative;
+}
+
+.wuu-emoji-item:active {
+    background: var(--w-mist-2);
+}
+
+.wuu-emoji-item img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    display: block;
+    margin: 0 auto;
+}
+
+.wuu-emoji-del {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #E8879A;
+    color: #fff;
+    font-size: 10px;
+    line-height: 15px;
+    text-align: center;
+}
+
+/* ============================================================
+   消息「更多」底部弹层
+   ============================================================ */
+#wuu-ma-sheet {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10020;
+    align-items: flex-end;
+    background: rgba(30, 40, 50, 0.3);
+}
+
+#wuu-ma-sheet.wuu-on {
+    display: flex;
+}
+
+.wuu-ma-card {
+    width: 100%;
+    background: #FFFFFF;
+    border-radius: 18px 18px 0 0;
+    padding: 8px 12px calc(14px + env(safe-area-inset-bottom)) 12px;
+    animation: wuuUp 0.22s ease;
+}
+
+.wuu-ma-grab {
+    width: 38px;
+    height: 4px;
+    border-radius: 2px;
+    background: #DCE6ED;
+    margin: 2px auto 10px auto;
+}
+
+.wuu-ma-sheet-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 14px 10px;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 15px;
+    color: var(--w-ink);
+    cursor: pointer;
+    text-align: left;
+}
+
+.wuu-ma-sheet-item:active {
+    background: var(--w-mist-2);
+}
+
+.wuu-ma-sheet-item.danger {
+    color: #C0566A;
+}
+
+.wuu-ma-sheet-item .wuu-ma-ico {
+    width: 24px;
+    text-align: center;
+    font-size: 16px;
+    color: var(--w-ink-2);
+}
+
+/* ============================================================
+   语音通话页
+   ============================================================ */
+#wuu-call {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10030;
+    flex-direction: column;
+    background: linear-gradient(180deg, #EAF3F9 0%, #DCE9F4 60%, #CFE0EF 100%);
+}
+
+#wuu-call.wuu-on {
+    display: flex;
+}
+
+.wuu-call-top {
+    padding: calc(24px + env(safe-area-inset-top)) 18px 0 18px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--w-ink-2);
+    letter-spacing: 0.1em;
+}
+
+.wuu-call-avatar {
+    width: 108px;
+    height: 108px;
+    border-radius: 26px;
+    object-fit: cover;
+    margin: 26px auto 0 auto;
+    display: block;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 12px 30px rgba(74, 116, 181, 0.24);
+}
+
+.wuu-call-name {
+    text-align: center;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--w-ink);
+    margin-top: 14px;
+}
+
+.wuu-call-status {
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--w-ink-2);
+    margin-top: 6px;
+    min-height: 18px;
+}
+
+.wuu-call-timer {
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--w-sky-deep);
+    letter-spacing: 0.08em;
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+}
+
+.wuu-call-log {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.wuu-call-bubble {
+    max-width: 76%;
+    padding: 10px 13px;
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 1.65;
+    word-break: break-word;
+}
+
+.wuu-call-bubble.me {
+    align-self: flex-end;
+    background: #CFE7F3;
+    color: var(--w-ink);
+}
+
+.wuu-call-bubble.ta {
+    align-self: flex-start;
+    background: #FFFFFF;
+    color: var(--w-ink);
+    box-shadow: 0 2px 8px rgba(74, 116, 181, 0.1);
+}
+
+.wuu-call-bottom {
+    padding: 10px 18px calc(26px + env(safe-area-inset-bottom)) 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+}
+
+.wuu-call-mic {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    border: none;
+    background: linear-gradient(135deg, #8EBDF5, #5E97D8);
+    color: #FFFFFF;
+    font-size: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 26px rgba(94, 151, 216, 0.42);
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.wuu-call-mic:active {
+    transform: scale(0.94);
+}
+
+.wuu-call-mic.listening {
+    background: linear-gradient(135deg, #F09595, #D96C6C);
+    animation: wuuPulse 1.2s infinite;
+}
+
+@keyframes wuuPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(217, 108, 108, 0.45); }
+    50% { box-shadow: 0 0 0 16px rgba(217, 108, 108, 0); }
+}
+
+.wuu-call-hint {
+    font-size: 12px;
+    color: var(--w-ink-2);
+}
+
+.wuu-call-hangup {
+    border: none;
+    background: rgba(255, 255, 255, 0.9);
+    color: #C0566A;
+    font-family: inherit;
+    font-size: 14px;
+    padding: 11px 26px;
+    border-radius: 22px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(74, 116, 181, 0.16);
+}
+
+/* 群成员网格 */
+.wuu-members {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 16px;
+    background: var(--w-card);
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+.wuu-member {
+    width: 56px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+}
+
+.wuu-member img,
+.wuu-member .wuu-member-ph {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    object-fit: cover;
+    background: var(--w-mist-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: var(--w-sky-deep);
+    border: 1px solid var(--w-line);
+}
+
+.wuu-member-name {
+    font-size: 10.5px;
+    color: var(--w-ink-2);
+    max-width: 56px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+}
+
+.wuu-member-add .wuu-member-ph {
+    border: 1.4px dashed var(--w-mist);
+    background: transparent;
+}
+/* 九宫格群头像 */
+/* ============================================================
+   开屏（白底水波纹 + 蜡笔暹罗猫）
+   ============================================================ */
+/* 盖掉 ST 自带的 preloader，用我们自己的开屏 */
+#preloader,
+#load-spinner {
+    display: none !important;
+}
+
+/* ST 的 "Initializing…" 启动弹窗（script.js 动态创建，Popup） */
+.splash-screen {
+    display: none !important;
+}
+
+.popup:has(.splash-screen) {
+    display: none !important;
+}
+
+#wuu-splash {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1000000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: #F5FAFF;
+    overflow: hidden;
+    transition: opacity 0.6s ease, visibility 0.6s;
+}
+
+#wuu-splash.wuu-done {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* 水波纹：多层错开扩散 */
+.wuu-ripple {
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    width: 300px;
+    height: 300px;
+    margin: -150px 0 0 -150px;
+    border-radius: 50%;
+    border: 1.6px solid rgba(142, 189, 245, 0.55);
+    animation: wuuRipple 3.8s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+    pointer-events: none;
+}
+
+.wuu-ripple:nth-child(2) { animation-delay: 1.27s; }
+.wuu-ripple:nth-child(3) { animation-delay: 2.54s; }
+
+@keyframes wuuRipple {
+    0% { transform: scale(0.28); opacity: 0; }
+    22% { opacity: 0.95; }
+    100% { transform: scale(1.55); opacity: 0; }
+}
+
+/* GIF 猫（黑猫手帐同款背景） */
+.wuu-splash-gif {
+    position: relative;
+    width: 190px;
+    height: auto;
+    display: block;
+    margin: 0 auto 2px auto;
+    animation: wuuGifIn 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    -webkit-user-select: none;
+    user-select: none;
+    pointer-events: none;
+}
+
+@keyframes wuuGifIn {
+    from { opacity: 0; transform: scale(0.9); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+/* 转圈的猫（保留给登录页备用） */
+.wuu-spin-wrap {
+    position: relative;
+    width: 156px;
+    height: 156px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: wuuCatSpin 2.3s linear infinite;
+}
+
+@keyframes wuuCatSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.wuu-cat-svg {
+    width: 172px;
+    height: 102px;
+}
+
+.wuu-splash-tip {
+    position: relative;
+    margin-top: 26px;
+    font-size: 13px;
+    color: #7C90A3;
+    letter-spacing: 0.05em;
+    animation: wuuTipIn 0.8s ease 0.35s both;
+}
+
+@keyframes wuuTipIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ============================================================
+   开屏登录页（替代浏览器 basic auth 弹窗）
+   ============================================================ */
+.wuu-login {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    background: #FFFFFF;
+    z-index: 2;
+}
+
+.wuu-login-cat {
+    width: 128px;
+    height: 92px;
+    margin-bottom: 6px;
+}
+
+.wuu-login-title {
+    font-size: 15px;
+    color: #4A5A6C;
+    letter-spacing: 0.04em;
+    margin-bottom: 20px;
+}
+
+.wuu-login-input {
+    width: 100%;
+    max-width: 250px;
+    box-sizing: border-box;
+    border: 1.6px solid #D6EAFF;
+    border-radius: 12px;
+    background: #F7FBFF;
+    padding: 13px 15px;
+    font-family: inherit;
+    font-size: 15px;
+    color: #344660;
+    text-align: center;
+    outline: none;
+    letter-spacing: 0.18em;
+    transition: border-color 0.2s ease;
+}
+
+.wuu-login-input:focus {
+    border-color: #8EBDF5;
+}
+
+.wuu-login-input::placeholder {
+    letter-spacing: 0.06em;
+    color: #A9BACB;
+}
+
+.wuu-login-btn {
+    margin-top: 16px;
+    width: 100%;
+    max-width: 250px;
+    border: none;
+    border-radius: 12px;
+    padding: 13px;
+    background: #8EBDF5;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #6C9CE6;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.wuu-login-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #6C9CE6;
+}
+
+.wuu-login-err {
+    margin-top: 12px;
+    font-size: 12.5px;
+    color: #C0566A;
+    min-height: 18px;
+    letter-spacing: 0;
+}
+
+.wuu-login-hint {
+    margin-top: 22px;
+    font-size: 11.5px;
+    color: #A9BACB;
+    letter-spacing: 0;
+    text-align: center;
+    line-height: 1.7;
+}
+
+.wuu-group-avatar {
+    width: 45px;
+    height: 45px;
+    border-radius: 9px;
+    overflow: hidden;
+    background: var(--w-mist-2);
+    display: grid;
+    gap: 1px;
+    flex-shrink: 0;
+}
+
+.wuu-group-avatar.n1 {
+    grid-template-columns: 1fr;
+}
+
+.wuu-group-avatar.n4 {
+    grid-template-columns: 1fr 1fr;
+}
+
+.wuu-group-avatar.n9 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.wuu-group-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.wuu-group-avatar .wuu-ga-ph {
+    background: var(--w-mist);
+}
+
+/* 群公告栏 */
+.wuu-notice-item {
+    display: flex;
+    gap: 10px;
+    padding: 12px 16px;
+    background: #FBFDFF;
+    border-bottom: 0.5px solid var(--w-line);
+    align-items: flex-start;
+}
+
+.wuu-notice-icon {
+    font-size: 15px;
+    color: var(--w-sky-deep);
+    line-height: 1.5;
+}
+
+.wuu-notice-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.wuu-notice-title {
+    font-size: 13px;
+    color: var(--w-ink);
+    font-weight: 500;
+    margin-bottom: 3px;
+}
+
+.wuu-notice-text {
+    font-size: 12.5px;
+    color: var(--w-ink-2);
+    line-height: 1.55;
+    word-break: break-word;
+}
+
+/* 系统消息（居中小字） */
+body[data-wuu-view="chat"] .mes.wuu-sys-record {
+    justify-content: center !important;
+    margin: 8px 0 !important;
+}
+
+body[data-wuu-view="chat"] .mes.wuu-sys-record .mes_block {
+    background: rgba(142, 189, 245, 0.12) !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 5px 12px !important;
+    max-width: none !important;
+}
+
+body[data-wuu-view="chat"] .mes.wuu-sys-record .mes_text {
+    font-size: 11.5px !important;
+    color: var(--w-ink-2) !important;
+    text-align: center;
+}
+
+#wuu-quote-bar {
+    display: none;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0 6px 6px 6px;
+    padding: 7px 10px;
+    background: #EEF3F8;
+    border-radius: 9px;
+    border-left: 3px solid var(--w-mist);
+}
+
+#wuu-quote-bar.wuu-on {
+    display: flex;
+}
+
+.wuu-quote-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--w-ink-2);
+    max-height: 38px;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.wuu-quote-x {
+    border: none;
+    background: transparent;
+    color: var(--w-ink-3);
+    font-size: 16px;
+    line-height: 1;
+    padding: 0 2px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* 发出后的引用块（markdown blockquote 美化） */
+body[data-wuu-view="chat"] .mes_text blockquote {
+    margin: 0 0 8px 0;
+    padding: 7px 10px;
+    background: rgba(142, 189, 245, 0.12);
+    border-left: 3px solid var(--w-mist);
+    border-radius: 6px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--w-ink-2);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+body[data-wuu-view="chat"] .mes[is_user="true"] .mes_text blockquote {
+    background: rgba(255, 255, 255, 0.62);
+    border-left-color: rgba(255, 255, 255, 0.9);
+}
+
+/* 通话记录消息：居中细条，不要操作条 */
+body[data-wuu-view="chat"] .mes.wuu-call-record {
+    justify-content: center !important;
+    margin: 10px 0 !important;
+}
+
+body[data-wuu-view="chat"] .mes.wuu-call-record .mes_block {
+    background: rgba(142, 189, 245, 0.14) !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 6px 14px !important;
+    max-width: none !important;
+}
+
+body[data-wuu-view="chat"] .mes.wuu-call-record .mes_text {
+    font-size: 12px !important;
+    color: var(--w-ink-2) !important;
+    text-align: center;
+}
+
+/* ============================================================
+   来电界面
+   ============================================================ */
+#wuu-incoming {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10031;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: linear-gradient(180deg, #DDEAF4 0%, #C7DCEB 100%);
+    padding: 30px;
+}
+
+#wuu-incoming.wuu-on {
+    display: flex;
+}
+
+.wuu-inc-avatar {
+    width: 116px;
+    height: 116px;
+    border-radius: 28px;
+    object-fit: cover;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 14px 34px rgba(74, 116, 181, 0.28);
+    animation: wuuBreath 2.4s ease-in-out infinite;
+}
+
+@keyframes wuuBreath {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.045); }
+}
+
+.wuu-inc-name {
+    font-size: 21px;
+    font-weight: 600;
+    color: var(--w-ink);
+}
+
+.wuu-inc-tip {
+    font-size: 13px;
+    color: var(--w-ink-2);
+}
+
+.wuu-inc-btns {
+    display: flex;
+    gap: 54px;
+    margin-top: 34px;
+}
+
+.wuu-inc-btn {
+    width: 66px;
+    height: 66px;
+    border-radius: 50%;
+    border: none;
+    font-size: 25px;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wuu-inc-btn.answer {
+    background: linear-gradient(135deg, #7FD1A5, #4EB882);
+    animation: wuuBreath 1.6s ease-in-out infinite;
+}
+
+.wuu-inc-btn.reject {
+    background: linear-gradient(135deg, #F09595, #D96C6C);
+}
+
+.wuu-inc-label {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--w-ink-2);
+    text-align: center;
+}
+#wuu-send-btn {
+    width: var(--bottomFormBlockSize);
+    height: var(--bottomFormBlockSize);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+    color: #FFFFFF;
+    background: linear-gradient(135deg, #8EBDF5, #5E97D8);
+    border-radius: 50%;
+    cursor: pointer;
+    flex-shrink: 0;
+    -webkit-tap-highlight-color: transparent;
+    box-shadow: 0 3px 10px rgba(94, 151, 216, 0.4);
+}
+
+#wuu-send-btn:active {
+    transform: scale(0.9);
+}
+
+/* 输入区的表情按钮 */
+#wuu-emoji-btn {
+    width: var(--bottomFormBlockSize);
+    height: var(--bottomFormBlockSize);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: var(--w-sky-deep);
+    cursor: pointer;
+    opacity: 0.85;
+    flex-shrink: 0;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#wuu-emoji-btn:active {
+    transform: scale(0.9);
+}
+
+/* ============================================================
+   + 功能面板（微信式，横向翻页）
+   ============================================================ */
+#wuu-plus-mask {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10009;
+    background: rgba(30, 40, 50, 0.22);
+}
+
+#wuu-plus-mask.wuu-on {
+    display: block;
+}
+
+#wuu-plus {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10010;
+    background: #F7FBFF;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -6px 24px rgba(74, 116, 181, 0.16);
+    transform: translateY(101%);
+    transition: transform 0.24s ease;
+    padding-bottom: env(safe-area-inset-bottom);
+    overflow: hidden;
+}
+
+#wuu-plus.wuu-on {
+    transform: translateY(0);
+}
+
+.wuu-plus-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px 2px 16px;
+    font-size: 12px;
+    color: var(--w-ink-2);
+}
+
+.wuu-plus-close {
+    border: none;
+    background: transparent;
+    font-size: 18px;
+    color: var(--w-ink-2);
+    cursor: pointer;
+    line-height: 1;
+    padding: 4px 6px;
+}
+
+.wuu-plus-track {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+
+.wuu-plus-track::-webkit-scrollbar {
+    display: none;
+}
+
+.wuu-plus-page {
+    min-width: 100%;
+    scroll-snap-align: start;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px 8px;
+    padding: 14px 14px 20px 14px;
+    box-sizing: border-box;
+}
+
+.wuu-plus-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wuu-plus-item:active .wuu-plus-ico {
+    transform: scale(0.92);
+}
+
+.wuu-plus-ico {
+    width: 54px;
+    height: 54px;
+    border-radius: 15px;
+    background: #FFFFFF;
+    border: 1.4px solid var(--w-line);
+    box-shadow: 0 2px 0 rgba(203, 226, 255, 0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+    transition: transform 0.12s ease;
+}
+
+.wuu-plus-name {
+    font-size: 11px;
+    color: var(--w-ink-2);
+    white-space: nowrap;
+}
+
+.wuu-plus-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 0 12px 0;
+}
+
+.wuu-plus-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(142, 189, 245, 0.4);
+    transition: all 0.2s ease;
+}
+
+.wuu-plus-dot.wuu-on {
+    width: 14px;
+    border-radius: 3px;
+    background: var(--w-sky-deep);
+}
+
+/* 聊天信息页 */
+.wuu-cell .wuu-cell-sub {
+    display: block;
+    font-size: 11.5px;
+    color: var(--w-ink-2);
+    margin-top: 2px;
+    font-weight: 400;
+}
+
+.wuu-cell .wuu-cell-label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.wuu-cell .wuu-cell-value {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--w-ink-2);
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 备注弹层 */
+#wuu-remark {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10003;
+    align-items: center;
+    justify-content: center;
+    padding: 26px;
+    background: rgba(30, 40, 50, 0.42);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+#wuu-remark.wuu-on {
+    display: flex;
+}
+
+.wuu-remark-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 13px;
+    border-top: 1px dashed var(--w-line);
+    font-size: 13px;
+    color: var(--w-ink);
+}
+
+.wuu-remark-hint {
+    font-size: 11.5px;
+    color: var(--w-ink-2);
+    margin-top: 8px;
+    line-height: 1.6;
+}
+
+/* 查找聊天记录 */
+.wuu-search-hits {
+    padding-bottom: 30px;
+}
+
+.wuu-hit {
+    padding: 13px 16px;
+    border-bottom: 1px dashed var(--w-line);
+    background: var(--w-card);
+}
+
+.wuu-hit-name {
+    font-size: 12.5px;
+    color: var(--w-sky-ink);
+    margin-bottom: 5px;
+}
+
+.wuu-hit-text {
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--w-ink);
+    word-break: break-word;
+}
+
+.wuu-hit-text mark {
+    background: rgba(142, 189, 245, 0.35);
+    color: var(--w-ink);
+    border-radius: 3px;
+    padding: 0 2px;
+}
+
+/* 聊天背景预览 */
+.wuu-bg-preview {
+    height: 120px;
+    margin: 14px 16px 0 16px;
+    border-radius: 14px;
+    border: 1.6px solid var(--w-line);
+    background-size: cover;
+    background-position: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    color: var(--w-ink-2);
+    background-color: var(--w-page);
+}
+
+/* 聊天区背景图（当设置过时）
+   用 CSS 变量承载，因为 #chat 的方格纸规则带 !important，内联样式压不住 */
+body.wuu-has-bg[data-wuu-view="chat"] #chat {
+    background-image: var(--w-chat-bg) !important;
+    background-color: var(--w-page) !important;
+    background-size: cover !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+}
+
+/* 樱花粉 */
+html[data-wuu-palette="sakura"] {
+    --w-sky: #F4B6C8;
+    --w-sky-deep: #C97A93;
+    --w-sky-ink: #B25E7A;
+    --w-mist: #F8D3DE;
+    --w-mist-2: #FDF0F4;
+    --w-page: #FFFAFC;
+    --w-line: #FBE3EB;
+    --w-ink: #4A3540;
+    --w-ink-2: #8A6B78;
+    --w-ink-3: #D9A9BA;
+    --w-bubble-me: #FDF0F4;
+    --w-bubble-other: #FFFFFF;
+    --SmartThemeBodyColor: #4A3540 !important;
+    --SmartThemeEmColor: #C97A93 !important;
+    --SmartThemeQuoteColor: #B25E7A !important;
+    --SmartThemeUnderlineColor: #F4B6C8 !important;
+    --SmartThemeBlurTintColor: rgba(255, 255, 255, 0.96) !important;
+    --SmartThemeUserMesBlurTintColor: rgba(253, 240, 244, 0.95) !important;
+    --SmartThemeBotMesBlurTintColor: rgba(255, 255, 255, 0.97) !important;
+    --SmartThemeBorderColor: rgba(251, 227, 235, 0.9) !important;
+    --SmartThemeShadowColor: rgba(201, 122, 147, 0.12) !important;
+}
+
+/* 薄荷绿 */
+html[data-wuu-palette="mint"] {
+    --w-sky: #9BD9C4;
+    --w-sky-deep: #4E9B84;
+    --w-sky-ink: #3D8A73;
+    --w-mist: #C9EBDD;
+    --w-mist-2: #EDF9F4;
+    --w-page: #F8FDFB;
+    --w-line: #DCF0E8;
+    --w-ink: #2F4A42;
+    --w-ink-2: #6B8A80;
+    --w-ink-3: #A8CFC1;
+    --w-bubble-me: #EDF9F4;
+    --w-bubble-other: #FFFFFF;
+    --SmartThemeBodyColor: #2F4A42 !important;
+    --SmartThemeEmColor: #4E9B84 !important;
+    --SmartThemeQuoteColor: #3D8A73 !important;
+    --SmartThemeUnderlineColor: #9BD9C4 !important;
+    --SmartThemeBlurTintColor: rgba(255, 255, 255, 0.96) !important;
+    --SmartThemeUserMesBlurTintColor: rgba(237, 249, 244, 0.95) !important;
+    --SmartThemeBotMesBlurTintColor: rgba(255, 255, 255, 0.97) !important;
+    --SmartThemeBorderColor: rgba(220, 240, 232, 0.9) !important;
+    --SmartThemeShadowColor: rgba(78, 155, 132, 0.12) !important;
+}
+
+/* 奶油杏 */
+html[data-wuu-palette="cream"] {
+    --w-sky: #F0C99A;
+    --w-sky-deep: #B8874E;
+    --w-sky-ink: #9C6F3C;
+    --w-mist: #F6E2C8;
+    --w-mist-2: #FDF6EB;
+    --w-page: #FFFCF7;
+    --w-line: #F5E8D6;
+    --w-ink: #4A3B2A;
+    --w-ink-2: #8C7960;
+    --w-ink-3: #DCC5A5;
+    --w-bubble-me: #FDF6EB;
+    --w-bubble-other: #FFFFFF;
+    --SmartThemeBodyColor: #4A3B2A !important;
+    --SmartThemeEmColor: #B8874E !important;
+    --SmartThemeQuoteColor: #9C6F3C !important;
+    --SmartThemeUnderlineColor: #F0C99A !important;
+    --SmartThemeBlurTintColor: rgba(255, 255, 255, 0.96) !important;
+    --SmartThemeUserMesBlurTintColor: rgba(253, 246, 235, 0.95) !important;
+    --SmartThemeBotMesBlurTintColor: rgba(255, 255, 255, 0.97) !important;
+    --SmartThemeBorderColor: rgba(245, 232, 214, 0.9) !important;
+    --SmartThemeShadowColor: rgba(184, 135, 78, 0.12) !important;
+}
+
+/* 暮夜（深色） */
+html[data-wuu-palette="night"] {
+    --w-sky: #5B87B8;
+    --w-sky-deep: #8FB8DE;
+    --w-sky-ink: #A9CCEC;
+    --w-mist: #2F3F52;
+    --w-mist-2: #28323F;
+    --w-page: #1C242E;
+    --w-card: #242E3A;
+    --w-line: #33404F;
+    --w-ink: #D8E4F0;
+    --w-ink-2: #93A5B8;
+    --w-ink-3: #5D6F83;
+    --w-bubble-me: #2A3B4E;
+    --w-bubble-other: #242E3A;
+    --SmartThemeBodyColor: #D8E4F0 !important;
+    --SmartThemeEmColor: #8FB8DE !important;
+    --SmartThemeQuoteColor: #A9CCEC !important;
+    --SmartThemeUnderlineColor: #5B87B8 !important;
+    --SmartThemeBlurTintColor: rgba(36, 46, 58, 0.96) !important;
+    --SmartThemeUserMesBlurTintColor: rgba(42, 59, 78, 0.95) !important;
+    --SmartThemeBotMesBlurTintColor: rgba(36, 46, 58, 0.97) !important;
+    --SmartThemeBorderColor: rgba(51, 64, 79, 0.9) !important;
+    --SmartThemeShadowColor: rgba(0, 0, 0, 0.4) !important;
+}
+
+/* 深色下的背景与文字修正 */
+html[data-wuu-palette="night"] body,
+html[data-wuu-palette="night"] #wuu-app {
+    background: var(--w-page) !important;
+}
+
+html[data-wuu-palette="night"] .wuu-nav,
+html[data-wuu-palette="night"] .wuu-sub-nav,
+html[data-wuu-palette="night"] #wuu-tabbar {
+    background: rgba(36, 46, 58, 0.97) !important;
+    border-color: var(--w-line) !important;
+}
+
+html[data-wuu-palette="night"] .wuu-card,
+html[data-wuu-palette="night"] .wuu-list,
+html[data-wuu-palette="night"] .wuu-group,
+html[data-wuu-palette="night"] .wuu-form,
+html[data-wuu-palette="night"] .wuu-wi-card,
+html[data-wuu-palette="night"] .wuu-sheet-card,
+html[data-wuu-palette="night"] .wuu-confirm-box {
+    background: var(--w-card) !important;
+    border-color: var(--w-line) !important;
+}
+
+html[data-wuu-palette="night"] .wuu-wi-input,
+html[data-wuu-palette="night"] .wuu-wi-textarea,
+html[data-wuu-palette="night"] .wuu-search input,
+html[data-wuu-palette="night"] .wuu-field.col textarea {
+    background: #1E2732 !important;
+    border-color: var(--w-line) !important;
+    color: var(--w-ink) !important;
+}
+
+html[data-wuu-palette="night"] body[data-wuu-view="chat"] #chat,
+html[data-wuu-palette="night"] body[data-wuu-view="chat"] #sheld,
+html[data-wuu-palette="night"] body[data-wuu-view="chat"] #form_sheld {
+    background-color: var(--w-page) !important;
+}
+
+html[data-wuu-palette="night"] body[data-wuu-view="chat"] #send_form {
+    background: var(--w-card) !important;
+    border-color: var(--w-line) !important;
+    box-shadow: 0 3px 0 #16202B !important;
+}
+
+html[data-wuu-palette="night"] body[data-wuu-view="chat"] .mes[is_user="false"] .mes_block {
+    background: var(--w-card) !important;
+}
+
+html[data-wuu-palette="night"] body[data-wuu-view="chat"] .mes[is_user="true"] .mes_block {
+    background: var(--w-bubble-me) !important;
+}
+
+/* 主题选择器 */
+.wuu-palette-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 16px;
+}
+
+.wuu-palette-item {
+    border-radius: 14px;
+    padding: 14px 12px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    text-align: center;
+    font-size: 13.5px;
+    color: #344660;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.wuu-palette-item.wuu-on {
+    border-color: #344660;
+}
+
+.wuu-palette-item small {
+    display: block;
+    font-size: 11px;
+    opacity: 0.7;
+    margin-top: 4px;
+}
+
+/* 聊天区：方格纸 */
+body[data-wuu-view="chat"] #chat {
+    background-color: var(--w-page) !important;
+    background-image:
+        linear-gradient(to right, rgba(142, 189, 245, 0.20) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(142, 189, 245, 0.20) 1px, transparent 1px) !important;
+    background-size: 16px 16px !important;
+}
+
+body[data-wuu-view="chat"] #sheld {
+    background: var(--w-page) !important;
+}
+
+/* 消息气泡：手帐便签（描边 + 实心投影） */
+body[data-wuu-view="chat"] .mes .mes_block {
+    border-radius: 14px !important;
+    border: 1.6px solid var(--w-line);
+    box-shadow: 0 2px 0 rgba(176, 210, 250, 0.55) !important;
+    padding: 10px 13px !important;
+}
+
+body[data-wuu-view="chat"] .mes[is_user="true"] .mes_block {
+    border-color: var(--w-sky);
+    background: var(--w-mist-2) !important;
+}
+
+body[data-wuu-view="chat"] .mes[is_user="false"] .mes_block {
+    border-color: var(--w-line);
+    background: #FFFFFF !important;
+}
+
+/* 输入区：手帐贴纸风 */
+body[data-wuu-view="chat"] #form_sheld {
+    background: var(--w-page) !important;
+    border-top: 1.5px solid var(--w-line) !important;
+}
+
+body[data-wuu-view="chat"] #send_form {
+    background: #FFFFFF !important;
+    border: 1.6px solid var(--w-mist) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 3px 0 var(--w-mist) !important;
+    padding: 6px 10px !important;
+}
+
+body[data-wuu-view="chat"] #send_textarea {
+    background: transparent !important;
+    color: var(--w-ink) !important;
+}
+
+/* 顶部导航：白底 + 蓝线 */
+.wuu-nav,
+.wuu-sub-nav {
+    background: rgba(255, 255, 255, 0.96) !important;
+    border-bottom: 1.6px solid var(--w-line) !important;
+}
+
+/* 列表分隔改虚线（手帐感） */
+.wuu-item {
+    border-bottom: 1px dashed var(--w-line) !important;
+}
+
+.wuu-cell {
+    border-bottom: 1px dashed var(--w-line) !important;
+}
+
+/* 底部栏：白底 + 顶部蓝线 */
+#wuu-tabbar {
+    background: rgba(255, 255, 255, 0.97) !important;
+    border-top: 1.6px solid var(--w-line) !important;
+    box-shadow: 0 -2px 0 rgba(203, 226, 255, 0.5) !important;
+}
+
+/* 卡片与表单：更轻的描边 */
+.wuu-form,
+.wuu-group,
+.wuu-list {
+    border-color: var(--w-line) !important;
+}
+
+.wuu-wi-input,
+.wuu-wi-textarea,
+.wuu-field.col textarea,
+.wuu-search input {
+    background: var(--w-page) !important;
+    border: 1.2px solid var(--w-line) !important;
+}
+
+/* 主按钮：实心投影贴纸感 */
+.wuu-primary-btn,
+.wuu-bigbtn {
+    background: var(--w-sky) !important;
+    box-shadow: 0 3px 0 var(--w-sky-deep) !important;
+    border-radius: 12px !important;
+}
+
+.wuu-primary-btn:active,
+.wuu-bigbtn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--w-sky-deep) !important;
+}
+
+/* 主页卡片：白纸 + 蓝描边 */
+.wuu-card {
+    background: #FFFFFF !important;
+    border: 1.6px solid var(--w-line) !important;
+    box-shadow: 0 3px 0 rgba(203, 226, 255, 0.55) !important;
+    border-radius: 16px !important;
+}
+
+.wuu-card.wuu-primary {
+    background: linear-gradient(135deg, var(--w-mist-2), #D3E7FF) !important;
+    border-color: var(--w-sky) !important;
+}
+
+/* 头像圆角统一 */
+.wuu-avatar {
+    border-radius: 10px !important;
+    border: 1.2px solid var(--w-line);
+}
+
+.wuu-profile-avatar {
+    border-radius: 14px !important;
+    border: 1.6px solid var(--w-line);
+}
+
+/* 桌面端：收窄成手机宽度，方便调试 */
+@media screen and (min-width: 1001px) {
+    #wuu-app,
+    #wuu-tabbar,
+    #wuu-chat-header,
+    #wuu-native-back {
+        max-width: 480px;
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        box-shadow: 0 0 60px rgba(63, 78, 92, 0.12);
+    }
+
+    #wuu-tabbar {
+        left: 50%;
+    }
+
+    .wuu-fab {
+        right: calc(50% - 224px);
+    }
+}
+
+/* ============================================================
+   子页面（设置里的二级页）
+   ============================================================ */
+#wuu-sub {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 9998;
+    flex-direction: column;
+    background: var(--w-page);
+}
+
+/* 子页面打开时，底部栏一律收起 */
+body.wuu-sub-open #wuu-tabbar {
+    display: none !important;
+}
+
+#wuu-sub-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 30px;
+}
+
+.wuu-sub-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: calc(var(--w-nav-h) + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 8px 0 8px;
+    background: rgba(245, 248, 250, 0.96);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-bottom: 0.5px solid var(--w-line);
+    flex-shrink: 0;
+}
+
+.wuu-sub-nav h1 {
+    flex: 1;
+    text-align: center;
+    font-size: 16.5px;
+    font-weight: 600;
+    color: var(--w-ink);
+    margin: 0;
+}
+
+.wuu-sub-nav .wuu-nav-btn {
+    width: 40px;
+}
+
+.wuu-form {
+    margin-top: 10px;
+    background: var(--w-card);
+    border-top: 0.5px solid var(--w-line);
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+.wuu-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 16px;
+    border-bottom: 0.5px solid var(--w-line);
+    font-size: 14.5px;
+}
+
+.wuu-field:last-child {
+    border-bottom: none;
+}
+
+.wuu-field > label {
+    width: 84px;
+    flex-shrink: 0;
+    color: var(--w-ink);
+}
+
+.wuu-field input,
+.wuu-field select {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 14.5px;
+    color: var(--w-ink);
+    text-align: right;
+    direction: ltr;
+}
+
+.wuu-field select {
+    text-align-last: right;
+}
+
+.wuu-field input::placeholder {
+    color: var(--w-ink-3);
+}
+
+.wuu-hint {
+    padding: 10px 16px 2px 16px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--w-ink-2);
+}
+
+.wuu-primary-btn {
+    display: block;
+    width: calc(100% - 32px);
+    margin: 20px 16px 0 16px;
+    padding: 13px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--w-sky), var(--w-sky-deep));
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(127, 182, 204, 0.34);
+}
+
+.wuu-primary-btn:active {
+    transform: scale(0.98);
+}
+
+.wuu-ghost-btn {
+    display: block;
+    width: calc(100% - 32px);
+    margin: 10px 16px 0 16px;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #F1F5F8;
+    color: var(--w-ink-2);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.wuu-status {
+    margin: 14px 16px 0 16px;
+    padding: 11px 13px;
+    border-radius: 10px;
+    background: #EAF4F8;
+    color: #4E7F92;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.wuu-status.wuu-bad {
+    background: #FBEDEF;
+    color: #B4596A;
+}
+
+/* ---------------- 供应商 / 模型 ---------------- */
+.wuu-search {
+    padding: 9px 14px;
+    background: var(--w-card);
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+.wuu-search input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border: none;
+    border-radius: 9px;
+    background: #F1F5F8;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--w-ink);
+    outline: none;
+    text-align: left;
+}
+
+.wuu-eye {
+    width: 30px;
+    flex-shrink: 0;
+    text-align: center;
+    font-size: 15px;
+    color: var(--w-ink-2);
+    cursor: pointer;
+    user-select: none;
+}
+
+.wuu-mask {
+    -webkit-text-security: disc;
+}
+
+.wuu-badge {
+    font-size: 11px;
+    color: #FFFFFF;
+    background: var(--w-sky-deep);
+    padding: 2px 7px;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
+.wuu-item.wuu-selected {
+    background: #EAF4F8;
+}
+
+.wuu-item-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.wuu-addbtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 14px 16px 0 16px;
+    padding: 13px;
+    border: 1px dashed rgba(127, 182, 204, 0.6);
+    border-radius: 10px;
+    background: rgba(169, 214, 231, 0.12);
+    color: var(--w-sky-ink);
+    font-family: inherit;
+    font-size: 14.5px;
+    cursor: pointer;
+}
+
+.wuu-model-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 16px;
+    border-bottom: 0.5px solid var(--w-line);
+    background: var(--w-card);
+    cursor: pointer;
+    font-size: 14.5px;
+    color: var(--w-ink);
+}
+
+.wuu-model-row:active {
+    background: #F0F5F8;
+}
+
+.wuu-model-row .wuu-model-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wuu-model-row .wuu-model-tick {
+    color: var(--w-sky-ink);
+    font-size: 15px;
+}
+
+.wuu-empty2 {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--w-ink-2);
+    font-size: 13px;
+    line-height: 1.9;
+}
+
+/* ---------------- 确认层 ---------------- */
+#wuu-confirm {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10000;
+    align-items: center;
+    justify-content: center;
+    padding: 26px;
+    background: rgba(30, 40, 50, 0.42);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+#wuu-confirm.wuu-on {
+    display: flex;
+}
+
+#wuu-textbox {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10002;
+    align-items: center;
+    justify-content: center;
+    padding: 26px;
+    background: rgba(30, 40, 50, 0.42);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+#wuu-textbox.wuu-on {
+    display: flex;
+}
+
+.wuu-confirm-box {
+    width: 100%;
+    max-width: 320px;
+    background: #FFFFFF;
+    border-radius: 16px;
+    padding: 20px 18px 14px 18px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+
+.wuu-confirm-msg {
+    font-size: 14.5px;
+    line-height: 1.7;
+    color: var(--w-ink);
+    margin-bottom: 18px;
+    text-align: center;
+}
+
+.wuu-confirm-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wuu-confirm-btn {
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-family: inherit;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.wuu-confirm-btn.danger {
+    background: #F7E6E9;
+    color: #C0566A;
+    font-weight: 600;
+}
+
+.wuu-confirm-btn.normal {
+    background: #F1F5F8;
+    color: var(--w-ink-2);
+}
+
+/* ---------------- 角色主页 ---------------- */
+.wuu-profile {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 22px 18px;
+    background: linear-gradient(160deg, #EAF3F8 0%, #F7FAFC 80%);
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+.wuu-profile-avatar {
+    width: 66px;
+    height: 66px;
+    border-radius: 12px;
+    object-fit: cover;
+    background: var(--w-mist-2);
+    flex-shrink: 0;
+}
+
+.wuu-profile-main {
+    min-width: 0;
+    flex: 1;
+}
+
+.wuu-profile-name {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--w-ink);
+    margin-bottom: 5px;
+}
+
+.wuu-profile-sub {
+    font-size: 12.5px;
+    color: var(--w-ink-2);
+    line-height: 1.6;
+}
+
+.wuu-bigbtn {
+    display: block;
+    width: calc(100% - 32px);
+    margin: 16px 16px 0 16px;
+    padding: 14px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--w-sky), var(--w-sky-deep));
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 15.5px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(127, 182, 204, 0.32);
+}
+
+.wuu-field.col {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+}
+
+.wuu-field.col > label {
+    width: auto;
+    font-size: 13.5px;
+    color: var(--w-ink-2);
+}
+
+.wuu-field.col textarea {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 74px;
+    border: none;
+    outline: none;
+    background: #F6F9FB;
+    border-radius: 9px;
+    padding: 10px 11px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--w-ink);
+    resize: vertical;
+}
+
+.wuu-chev {
+    color: var(--w-ink-3);
+    font-size: 15px;
+}
+
+/* ---------------- 左滑删除 ---------------- */
+.wuu-item {
+    position: relative;
+    overflow: hidden;
+}
+
+.wuu-item .wuu-avatar,
+.wuu-item .wuu-item-main,
+.wuu-item .wuu-item-time {
+    transition: transform 0.2s ease;
+}
+
+.wuu-item-del {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 84px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: #E8879A;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    transform: translateX(102%);
+    transition: transform 0.2s ease;
+    z-index: 2;
+}
+
+.wuu-item.wuu-swiped .wuu-item-del {
+    transform: translateX(0);
+}
+
+.wuu-item.wuu-swiped .wuu-avatar,
+.wuu-item.wuu-swiped .wuu-item-main,
+.wuu-item.wuu-swiped .wuu-item-time {
+    transform: translateX(-84px);
+}
+
+/* ---------------- 世界书折叠 ---------------- */
+.wuu-world-book {
+    background: var(--w-card);
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+.wuu-world-book > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 16px;
+    font-size: 15px;
+    color: var(--w-ink);
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+.wuu-world-book > summary::-webkit-details-marker {
+    display: none;
+}
+
+.wuu-world-book > summary::after {
+    content: '›';
+    margin-left: auto;
+    color: var(--w-ink-3);
+    transition: transform 0.2s ease;
+}
+
+.wuu-world-book[open] > summary::after {
+    transform: rotate(90deg);
+}
+
+.wuu-world-count {
+    font-size: 11.5px;
+    color: var(--w-sky-ink);
+    background: rgba(169, 214, 231, 0.28);
+    padding: 1px 7px;
+    border-radius: 6px;
+}
+
+.wuu-world-char {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 16px 11px 24px;
+    border-top: 0.5px solid var(--w-line);
+    cursor: pointer;
+}
+
+.wuu-world-char:active {
+    background: #F0F5F8;
+}
+
+.wuu-world-char .wuu-avatar {
+    width: 38px;
+    height: 38px;
+}
+
+.wuu-world-line {
+    font-size: 14px;
+    color: var(--w-ink);
+    line-height: 1.6;
+}
+
+.wuu-world-meta {
+    font-size: 12px;
+    color: var(--w-ink-2);
+    margin-top: 2px;
+}
+
+/* ---------------- 世界书列表（W4 样式） ---------------- */
+.wuu-wi-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 12px;
+    background: var(--w-card);
+    border-bottom: 0.5px solid var(--w-line);
+}
+
+.wuu-wi-cover {
+    width: 42px;
+    height: 42px;
+    border-radius: 9px;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #D8ECF6, #A9D6E7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 19px;
+}
+
+.wuu-wi-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.wuu-wi-name {
+    font-size: 14.5px;
+    color: var(--w-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wuu-wi-count {
+    font-size: 11px;
+    color: var(--w-ink-2);
+    margin-top: 2px;
+}
+
+.wuu-wi-op {
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    font-size: 15px;
+    color: var(--w-ink-2);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    border-radius: 8px;
+}
+
+.wuu-wi-op:active {
+    background: #EDF3F7;
+}
+
+.wuu-wi-op.danger {
+    color: #C0566A;
+}
+
+/* ---------------- 世界书条目弹层 ---------------- */
+#wuu-wi-sheet {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10001;
+    align-items: flex-end;
+    background: rgba(30, 40, 50, 0.42);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+}
+
+#wuu-wi-sheet.wuu-on {
+    display: flex;
+}
+
+.wuu-wi-card {
+    width: 100%;
+    max-height: 88vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: #FFFFFF;
+    border-radius: 18px 18px 0 0;
+    padding: 12px 16px calc(18px + env(safe-area-inset-bottom)) 16px;
+    box-sizing: border-box;
+    animation: wuuUp 0.22s ease;
+}
+
+.wuu-wi-grab {
+    width: 38px;
+    height: 4px;
+    border-radius: 2px;
+    background: #DCE6ED;
+    margin: 0 auto 14px auto;
+}
+
+.wuu-wi-title {
+    text-align: center;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--w-ink);
+    margin-bottom: 16px;
+}
+
+.wuu-wi-label {
+    display: block;
+    font-size: 13px;
+    color: var(--w-ink-2);
+    margin: 14px 0 7px 0;
+}
+
+.wuu-wi-input,
+.wuu-wi-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    border: none;
+    outline: none;
+    background: #F3F7FA;
+    border-radius: 10px;
+    padding: 12px 13px;
+    font-family: inherit;
+    font-size: 14.5px;
+    color: var(--w-ink);
+}
+
+.wuu-wi-textarea {
+    min-height: 140px;
+    line-height: 1.7;
+    resize: vertical;
+}
+
+.wuu-wi-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 0;
+    border-bottom: 0.5px solid var(--w-line);
+    font-size: 14.5px;
+    color: var(--w-ink);
+}
+
+.wuu-wi-line small {
+    display: block;
+    font-size: 11.5px;
+    color: var(--w-ink-2);
+    margin-top: 3px;
+    line-height: 1.5;
+}
+
+.wuu-wi-num {
+    width: 74px;
+    text-align: center;
+    border: none;
+    outline: none;
+    background: #F3F7FA;
+    border-radius: 9px;
+    padding: 9px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--w-ink);
+}
+
+.wuu-wi-hint {
+    font-size: 11.5px;
+    color: var(--w-ink-2);
+    line-height: 1.65;
+    margin: 6px 0 2px 0;
+}
+
+.wuu-switch {
+    width: 44px;
+    height: 26px;
+    border-radius: 13px;
+    background: #DDE7EE;
+    position: relative;
+    transition: background 0.2s ease;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.wuu-switch.wuu-on {
+    background: var(--w-sky-deep);
+}
+
+.wuu-switch::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    transition: left 0.2s ease;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.wuu-switch.wuu-on::after {
+    left: 21px;
+}
+
+.wuu-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(169, 214, 231, 0.32);
+    color: #4E7F92;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    margin: 0 6px 6px 0;
+}
+
+.wuu-chip .wuu-x {
+    font-weight: 700;
+    cursor: pointer;
+    opacity: 0.65;
+}
+
+.wuu-keyrow {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.wuu-keyrow .wuu-wi-input {
+    flex: 1;
+}
+
+.wuu-keyadd {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 10px;
+    background: #F3F7FA;
+    color: var(--w-ink);
+    font-size: 20px;
+    cursor: pointer;
+}

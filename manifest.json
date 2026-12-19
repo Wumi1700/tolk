@@ -1,0 +1,12 @@
+{
+    "display_name": "水蓝雾蓝 · 微信壳",
+    "loading_order": 200,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "wuumi",
+    "version": "3.0.0",
+    "homePage": "",
+    "auto_update": false
+}
